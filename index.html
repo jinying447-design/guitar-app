@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ja" data-place="phone">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ギター練習</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; media-src blob:; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1f1e1b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand pc-only">🎸</div>
+    <select id="songSelect" aria-label="曲を選ぶ"></select>
+    <div class="seg" id="versionSeg" role="group" aria-label="版">
+      <button data-key="simple" title="装飾音や速い音を省いた、初心者向けの版">簡易版</button>
+      <button data-key="original" title="採譜した通りの版">原曲版</button>
+    </div>
+    <span class="spacer pc-only"></span>
+    <button id="addBtn" class="primary" title="mp3 などの音楽ファイルから練習素材を作る">＋ 曲を追加</button>
+    <button id="packBtn" class="ghost pc-only" title="この曲を、iPhone のアプリに入れるファイルとして保存する">📱 スマホ用に保存</button>
+    <button id="editToggle" class="ghost pc-only" title="採譜を手直しする（E）">✏️ 編集</button>
+  </header>
+
+  <div id="warnings" class="warnings" hidden></div>
+
+  <section class="transport">
+    <button id="playBtn" class="play" aria-label="再生（Space）">▶</button>
+    <div class="timeline">
+      <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="再生位置">
+      <span id="timeLabel" class="mono">0:00 / 0:00</span>
+    </div>
+    <div class="tools">
+    <div class="group">
+      <span class="label">速さ</span>
+      <div class="seg small" id="rateSeg">
+        <button data-rate="0.6">60%</button><button data-rate="0.8">80%</button><button data-rate="1">100%</button>
+      </div>
+      <input id="rate" class="pc-only" type="range" min="0.4" max="1" step="0.05" value="0.6" aria-label="速さ">
+      <span id="rateLabel" class="mono">60%</span>
+    </div>
+    <div class="group">
+      <button id="loopBtn" class="toggle" title="今の小節をくり返す（L）。小節番号を押すと区間を選べます。Shift で範囲を広げます">🔁 <span id="loopLabel">くり返しなし</span></button>
+      <button id="metroBtn" class="toggle" title="メトロノーム（M）">🥁</button>
+      <button id="countBtn" class="toggle" title="再生前に 4 拍カウントする">4カウント</button>
+      <button id="skipBtn" class="toggle" title="ギターが鳴っていない所を飛ばして再生する">🎸 ギターの所だけ</button>
+      <button id="mixerBtn" class="toggle" title="音量と聴き比べの設定">🎚️ 音源</button>
+    </div>
+    <div class="group">
+      <button id="passBtn" class="primary" title="この区間・この速さで通せたら押す（P）">通せた！</button>
+      <span id="passDots" class="dots" aria-label="通せた回数"></span>
+    </div>
+    </div>
+  </section>
+
+  <section id="mixer" class="mixer" hidden>
+    <div class="presets">
+      <span class="label">おすすめ</span>
+      <button data-preset="practice">原曲に合わせて練習</button>
+      <button data-preset="compare">ギターと合成音を重ねて照合</button>
+      <button data-preset="alternate">ギター → 合成音を交互に照合</button>
+      <button data-preset="synth">TAB の音だけ</button>
+    </div>
+    <label>原曲 <input type="range" min="0" max="1" step="0.05" data-level="mix"></label>
+    <label>分離したギター <input type="range" min="0" max="1" step="0.05" data-level="guitar"></label>
+    <label>TAB の合成音 <input type="range" min="0" max="1" step="0.05" data-level="synth"></label>
+    <label>合成音の音色 <select id="tone"></select></label>
+    <label>ピックアップ <select id="pickup"></select></label>
+    <label>メトロノーム <input type="range" min="0" max="1" step="0.05" data-level="metro"></label>
+    <label>合成音のタイミング <input id="delay" type="range" min="-150" max="150" step="5" value="0"> <span id="delayLabel" class="mono">±0ms</span></label>
+    <p class="hint">「交互に照合」はくり返しのたびに、分離したギター音と TAB の合成音を切り替えます。<span class="pc-only">違って聞こえた音は編集で直せます。</span>「重ねて照合」で合成音が遅れて（早く）聞こえるときは、「合成音のタイミング」で合わせてください（値は記憶します）。「〜風」は公開されている機材の情報から作った近い音です。</p>
+  </section>
+
+  <section class="fbwrap"><div id="fretboard"></div></section>
+
+  <main class="main">
+    <div id="tabScroll" class="tabscroll">
+      <div id="tab" class="tab"></div>
+      <div id="empty" class="empty" hidden></div>
+    </div>
+    <aside class="side">
+      <nav class="sidetabs" id="sideTabs">
+        <button data-panel="info" class="active">音の説明</button>
+        <button data-panel="hard">難所の練習</button>
+        <button data-panel="edit" id="editTabBtn" hidden>編集</button>
+        <button data-panel="help">使い方</button>
+      </nav>
+      <div class="panel" id="panel-info"></div>
+      <div class="panel" id="panel-hard" hidden></div>
+      <div class="panel" id="panel-edit" hidden></div>
+      <div class="panel" id="panel-help" hidden>
+        <h3>使い方</h3>
+        <ol class="howto">
+          <li><b>簡易版</b>を <b>60%</b> の速さで弾けるようにします。</li>
+          <li>小節番号を押すと、その小節をくり返します。<span class="mouse-only">Shift を押しながら押すと範囲を広げられます。</span><span class="touch-only">くり返し中に別の小節番号を押すと、そこまで範囲を広げます。🔁 でやめます。</span></li>
+          <li>通せたら<b>「通せた！」</b>を押します。3 回で次の速さを提案します。</li>
+          <li>「難所の練習」では、難しい小節を 2〜4 音に分けて順に練習できます。</li>
+          <li>簡易版を 100% で弾けたら、原曲版に進みます。</li>
+        </ol>
+        <h3>記号</h3>
+        <ul class="legend">
+          <li><span class="chip f1">1</span>人差し指 <span class="chip f2">2</span>中指 <span class="chip f3">3</span>薬指 <span class="chip f4">4</span>小指 <span class="chip f0">0</span>開放弦</li>
+          <li><svg width="14" height="12"><path class="pick" d="M3 11 V3 H11 V11"/></svg> ダウンピッキング　<svg width="14" height="12"><path class="pick" d="M3 3 L7 11 L11 3"/></svg> アップピッキング</li>
+          <li>↗½ 半音のチョーキング、↗1 全音のチョーキング</li>
+          <li>音符の右の細い線は、音を伸ばす長さです</li>
+          <li>点線で囲んだ数字は、音源との答え合わせで自信がなかった音です。耳で確かめてください</li>
+          <li>「— ギターなし n 小節 —」は、ギターが鳴っていないので省いた所です</li>
+          <li>指板図の枠は手の位置（人差し指〜小指の 4 フレット）、塗りは今の音、枠線は次の音です</li>
+        </ul>
+        <div class="phone-only">
+          <h3>この iPhone の曲</h3>
+          <p id="offlineState"></p>
+          <p>PC の練習ページで「📱 スマホ用に保存」を押すと、曲がファイルになります。それを「＋ 曲を入れる」で選びます。同じ曲をもう一度入れると、新しい内容に置き換わります。</p>
+          <button id="removeBtn">今の曲を消す</button>
+        </div>
+        <h3 class="pc-only">キー操作</h3>
+        <ul class="keys pc-only">
+          <li><kbd>Space</kbd> 再生／停止　<kbd>←</kbd><kbd>→</kbd> 前後の小節</li>
+          <li><kbd>L</kbd> くり返し　<kbd>M</kbd> メトロノーム　<kbd>P</kbd> 通せた！</li>
+          <li><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 速さ 60／80／100%　<kbd>E</kbd> 編集</li>
+          <li>編集中: <kbd>↑</kbd><kbd>↓</kbd> 半音　<kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd> 弦を移る　<kbd>←</kbd><kbd>→</kbd> 位置　<kbd>Alt</kbd>+<kbd>←</kbd><kbd>→</kbd> 長さ　<kbd>Delete</kbd> 削除　<kbd>Ctrl</kbd>+<kbd>Z</kbd> 元に戻す　<kbd>Ctrl</kbd>+<kbd>S</kbd> 保存</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+</div>
+<dialog id="importDlg" class="dialog">
+  <form id="importForm">
+    <h3>曲を追加</h3>
+    <label id="drop" class="drop">
+      <input id="fileInput" type="file" accept=".mp3,.m4a,.aac,.wav,.flac,.ogg,audio/*">
+      <span id="dropText"></span>
+    </label>
+    <label class="field">曲名 <input id="titleInput" type="text" maxlength="120" autocomplete="off"></label>
+    <label class="field">テンポ（BPM・分かれば） <input id="bpmInput" type="number" min="30" max="300" step="0.1" placeholder="自動で検出"></label>
+    <p class="hint">バンドの曲から、ギターの音だけを抜き出して採譜します。ギターが鳴っていない所は自動で除きます。5 分ほどの曲で 3〜4 分かかります。処理はこの PC の中だけで行い、外部には送りません。</p>
+    <details class="advanced">
+      <summary>詳細設定</summary>
+      <label class="check"><input id="nosepInput" type="checkbox"> この音源はギター 1 本だけの演奏（ほかの楽器が入っていない自分の録音など）。普通の曲では入れないでください</label>
+    </details>
+    <div class="dlg-actions">
+      <button id="importCancel" type="button">やめる</button>
+      <button id="importGo" type="submit" class="primary" disabled>読み込む</button>
+    </div>
+  </form>
+  <div id="importProgress" hidden>
+    <h3 id="importTitle">読み込み中</h3>
+    <ol id="importSteps" class="steps-list"></ol>
+    <pre id="importLog" class="importlog"></pre>
+    <p id="importError" class="error" hidden></p>
+    <div class="dlg-actions">
+      <span id="importElapsed" class="muted"></span>
+      <button id="importClose" type="button">閉じる（裏で続けます）</button>
+    </div>
+  </div>
+</dialog>
+<div id="tooltip" class="tooltip" hidden></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
